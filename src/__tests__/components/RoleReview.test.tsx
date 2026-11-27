@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { RoleReviewModal } from '../../components/game/RoleReview';
 import type { Player } from '../../types/game';
@@ -21,6 +21,26 @@ function renderModal(overrides: Partial<React.ComponentProps<typeof RoleReviewMo
       onClose={vi.fn()}
       {...overrides}
     />,
+  );
+}
+
+/** Opens and closes the modal without unmounting it, like DiscussionTimer does. */
+function ReopenHarness() {
+  const [open, setOpen] = useState(true);
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)}>
+        Reopen
+      </button>
+      <RoleReviewModal
+        open={open}
+        players={players}
+        secretWord="Dog"
+        category="Animals"
+        showCategoryToSpies={false}
+        onClose={() => setOpen(false)}
+      />
+    </>
   );
 }
 
@@ -80,29 +100,24 @@ describe('RoleReviewModal', () => {
     expect(screen.queryByText('Dog')).not.toBeInTheDocument();
   });
 
+  it('marks a player as seen once their card has been opened', async () => {
+    const user = userEvent.setup();
+    renderModal();
+
+    expect(screen.queryByText('Seen')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Alice' }));
+    await user.click(screen.getByRole('button', { name: 'Hide Card' }));
+
+    const aliceRow = screen.getByRole('button', { name: /Alice/ });
+    const bobRow = screen.getByRole('button', { name: /Bob/ });
+    expect(within(aliceRow).getByText('Seen')).toBeInTheDocument();
+    expect(within(bobRow).queryByText('Seen')).not.toBeInTheDocument();
+  });
+
   it('forgets the selected player after closing and reopening', async () => {
     const user = userEvent.setup();
-
-    function Harness() {
-      const [open, setOpen] = useState(true);
-      return (
-        <>
-          <button type="button" onClick={() => setOpen(true)}>
-            Reopen
-          </button>
-          <RoleReviewModal
-            open={open}
-            players={players}
-            secretWord="Dog"
-            category="Animals"
-            showCategoryToSpies={false}
-            onClose={() => setOpen(false)}
-          />
-        </>
-      );
-    }
-
-    render(<Harness />);
+    render(<ReopenHarness />);
 
     await user.click(screen.getByRole('button', { name: 'Alice' }));
     expect(screen.getByText('Dog')).toBeInTheDocument();
@@ -113,5 +128,18 @@ describe('RoleReviewModal', () => {
     await user.click(screen.getByRole('button', { name: 'Reopen' }));
     expect(screen.getByText("Who's Checking?")).toBeInTheDocument();
     expect(screen.queryByText('Dog')).not.toBeInTheDocument();
+  });
+
+  it('keeps the seen indicator after closing and reopening', async () => {
+    const user = userEvent.setup();
+    render(<ReopenHarness />);
+
+    await user.click(screen.getByRole('button', { name: 'Alice' }));
+    await user.click(screen.getByRole('button', { name: 'Close' }));
+    await user.click(screen.getByRole('button', { name: 'Reopen' }));
+
+    expect(
+      within(screen.getByRole('button', { name: /Alice/ })).getByText('Seen'),
+    ).toBeInTheDocument();
   });
 });

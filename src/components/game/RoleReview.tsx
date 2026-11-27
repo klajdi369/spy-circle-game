@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ChevronRight, Eye } from 'lucide-react';
+import { Check, ChevronRight, Eye } from 'lucide-react';
 import { Button } from '../shared/Button';
 import { Modal } from '../shared/Modal';
 import { RoleCardContent } from './RoleCard';
@@ -26,11 +26,24 @@ export function RoleReviewModal({
   onClose,
 }: RoleReviewModalProps) {
   const [selectedPlayerId, setSelectedPlayerId] = useState<number | null>(null);
+  const [seenPlayerIds, setSeenPlayerIds] = useState<ReadonlySet<number>>(
+    () => new Set(),
+  );
 
   const selectedPlayer =
     selectedPlayerId === null
       ? null
       : players.find((player) => player.id === selectedPlayerId) ?? null;
+
+  const handleSelectPlayer = (playerId: number) => {
+    setSeenPlayerIds((previous) => {
+      if (previous.has(playerId)) return previous;
+      const next = new Set(previous);
+      next.add(playerId);
+      return next;
+    });
+    setSelectedPlayerId(playerId);
+  };
 
   const handleClose = () => {
     setSelectedPlayerId(null);
@@ -84,17 +97,28 @@ export function RoleReviewModal({
             you look.
           </p>
           <div className={styles.playerList}>
-            {players.map((player) => (
-              <button
-                key={player.id}
-                type="button"
-                className={styles.playerButton}
-                onClick={() => setSelectedPlayerId(player.id)}
-              >
-                <span>{player.name}</span>
-                <ChevronRight size={18} className={styles.chevron} />
-              </button>
-            ))}
+            {players.map((player) => {
+              const hasSeen = seenPlayerIds.has(player.id);
+              return (
+                <button
+                  key={player.id}
+                  type="button"
+                  className={styles.playerButton}
+                  onClick={() => handleSelectPlayer(player.id)}
+                  aria-label={`${player.name}${hasSeen ? ' — seen' : ''}`}
+                >
+                  <span className={styles.playerName}>{player.name}</span>
+                  {hasSeen ? (
+                    <span className={styles.seenTag}>
+                      <Check size={14} />
+                      Seen
+                    </span>
+                  ) : (
+                    <ChevronRight size={18} className={styles.chevron} />
+                  )}
+                </button>
+              );
+            })}
           </div>
         </>
       )}
