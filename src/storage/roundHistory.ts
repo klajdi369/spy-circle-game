@@ -24,12 +24,16 @@ export type SpyStats = Record<string, SpyStat>;
 
 interface RoundHistory {
   version: number;
+  updatedAt: number;
   wordDeck: WordDeck;
   spyStats: SpyStats;
 }
 
 const STORAGE_KEY = 'spy-circle-round-history';
-const VERSION = 2;
+const VERSION = 3;
+
+/** A new sitting should start with a clean slate after this long without play. */
+export const ROUND_HISTORY_TTL_MS = 3 * 60 * 60 * 1000;
 
 function emptyWordDeck(): WordDeck {
   return { remaining: [], drawn: [], lastKey: null };
@@ -72,13 +76,43 @@ function isRoundHistory(value: unknown): value is RoundHistory {
   const history = value as Record<string, unknown>;
   return (
     history.version === VERSION &&
+    typeof history.updatedAt === 'number' &&
+    Number.isFinite(history.updatedAt) &&
+    history.updatedAt >= 0 &&
     isWordDeck(history.wordDeck) &&
     isSpyStats(history.spyStats)
   );
 }
 
 function emptyHistory(): RoundHistory {
-  return { version: VERSION, wordDeck: emptyWordDeck(), spyStats: {} };
+  return {
+    version: VERSION,
+    updatedAt: Date.now(),
+    wordDeck: emptyWordDeck(),
+    spyStats: {},
+  };
+}
+
+/**
+ * Version 2 added attendance-adjusted spy stats but had no expiry. Keep its
+ * data and start the new inactivity clock now.
+ */
+function migrateV2(value: unknown): RoundHistory | null {
+  if (!value || typeof value !== 'object') return null;
+  const history = value as Record<string, unknown>;
+  if (
+    history.version !== 2 ||
+    !isWordDeck(history.wordDeck) ||
+    !isSpyStats(history.spyStats)
+  ) {
+    return null;
+  }
+  return {
+    version: VERSION,
+    updatedAt: Date.now(),
+    wordDeck: history.wordDeck,
+    spyStats: history.spyStats,
+  };
 }
 
 /**
@@ -90,14 +124,26 @@ function migrateV1(value: unknown): RoundHistory | null {
   if (!value || typeof value !== 'object') return null;
   const history = value as Record<string, unknown>;
   if (history.version !== 1 || !isWordDeck(history.wordDeck)) return null;
-  return { version: VERSION, wordDeck: history.wordDeck, spyStats: {} };
+  return {
+    version: VERSION,
+    updatedAt: Date.now(),
+    wordDeck: history.wordDeck,
+    spyStats: {},
+  };
 }
 
 function loadRoundHistory(): RoundHistory {
   const stored = safeGetJSON<unknown>(STORAGE_KEY, null);
-  if (isRoundHistory(stored)) return stored;
 
-  const migrated = migrateV1(stored);
+  if (isRoundHistory(stored)) {
+    if (Date.now() - stored.updatedAt > ROUND_HISTORY_TTL_MS) {
+      safeRemoveItem(STORAGE_KEY);
+      return emptyHistory();
+    }
+    return stored;
+  }
+
+  const migrated = migrateV2(stored) ?? migrateV1(stored);
   if (migrated) {
     saveRoundHistory(migrated);
     return migrated;
@@ -107,6 +153,7 @@ function loadRoundHistory(): RoundHistory {
 }
 
 function saveRoundHistory(history: RoundHistory): void {
+  history.updatedAt = Date.now();
   safeSetJSON(STORAGE_KEY, history);
 }
 

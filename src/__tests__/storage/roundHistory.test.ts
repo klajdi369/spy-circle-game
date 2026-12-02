@@ -3,6 +3,7 @@ import {
   loadSpyStats,
   loadWordDeck,
   resetRoundHistory,
+  ROUND_HISTORY_TTL_MS,
   saveSpyStats,
   saveWordDeck,
 } from '../../storage/roundHistory';
@@ -40,6 +41,54 @@ describe('round history storage', () => {
     expect(loadSpyStats()).toEqual({
       'p:alex': { expectedSpyTurns: 2, spyTurns: 1 },
       'p:blair': { expectedSpyTurns: 2, spyTurns: 3 },
+    });
+  });
+
+  it('expires fairness history after the inactivity window', () => {
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        version: 3,
+        updatedAt: Date.now() - ROUND_HISTORY_TTL_MS - 1000,
+        wordDeck: { remaining: ['dog'], drawn: ['cat'], lastKey: 'cat' },
+        spyStats: { 'p:alex': { expectedSpyTurns: 5, spyTurns: 1 } },
+      }),
+    );
+
+    expect(loadWordDeck()).toEqual({ remaining: [], drawn: [], lastKey: null });
+    expect(loadSpyStats()).toEqual({});
+  });
+
+  it('keeps fairness history inside the inactivity window', () => {
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        version: 3,
+        updatedAt: Date.now() - 1000,
+        wordDeck: { remaining: ['dog'], drawn: ['cat'], lastKey: 'cat' },
+        spyStats: { 'p:alex': { expectedSpyTurns: 5, spyTurns: 1 } },
+      }),
+    );
+
+    expect(loadWordDeck()).toEqual({ remaining: ['dog'], drawn: ['cat'], lastKey: 'cat' });
+    expect(loadSpyStats()).toEqual({
+      'p:alex': { expectedSpyTurns: 5, spyTurns: 1 },
+    });
+  });
+
+  it('migrates v2 history while keeping the word deck and spy stats', () => {
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        version: 2,
+        wordDeck: { remaining: ['dog'], drawn: ['cat'], lastKey: 'cat' },
+        spyStats: { 'p:alex': { expectedSpyTurns: 5, spyTurns: 1 } },
+      }),
+    );
+
+    expect(loadWordDeck()).toEqual({ remaining: ['dog'], drawn: ['cat'], lastKey: 'cat' });
+    expect(loadSpyStats()).toEqual({
+      'p:alex': { expectedSpyTurns: 5, spyTurns: 1 },
     });
   });
 

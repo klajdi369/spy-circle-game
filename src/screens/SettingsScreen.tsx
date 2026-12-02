@@ -61,7 +61,7 @@ export function SettingsScreen() {
               onChange={(v) => updateSetting('balanceRounds', v)}
             />
             <p style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-muted)', marginTop: 'var(--space-sm)' }}>
-              Spreads words and spy turns evenly, with enough randomness that the next pick cannot be predicted.
+              Spreads words and spy turns evenly, with enough randomness that the next pick cannot be predicted. History resets after 3 hours without play.
             </p>
           </div>
           <div className={styles.row}>
