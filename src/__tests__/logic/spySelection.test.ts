@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { pickBalancedSpies } from '../../logic/spySelection';
+import { pickBalancedSpies, previewSpyOdds } from '../../logic/spySelection';
 import { saveSpyStats } from '../../storage/roundHistory';
 
 const NAMES = ['Alex', 'Blair', 'Casey', 'Drew'];
@@ -145,6 +145,39 @@ describe('pickBalancedSpies', () => {
 
     expect(firstSeatPicks).toBeLessThanOrEqual(10);
     expect(secondSeatPicks).toBeGreaterThan(490);
+  });
+
+  it('previews odds without mutating stored history', () => {
+    const balanced = { expectedSpyTurns: 8, spyTurns: 8 };
+    saveSpyStats({
+      'p:alex': balanced,
+      'p:blair': balanced,
+      'p:casey': balanced,
+      'p:drew': balanced,
+    });
+    const before = localStorage.getItem('spy-circle-round-history');
+
+    const odds = previewSpyOdds(NAMES, 1);
+
+    expect(odds.reduce((sum, entry) => sum + entry.probability, 0)).toBeCloseTo(1);
+    expect(localStorage.getItem('spy-circle-round-history')).toBe(before);
+  });
+
+  it('previews higher odds for under-spied players', () => {
+    const balanced = { expectedSpyTurns: 8, spyTurns: 8 };
+    saveSpyStats({
+      'p:alex': { expectedSpyTurns: 8, spyTurns: 4 },
+      'p:blair': balanced,
+      'p:casey': balanced,
+      'p:drew': balanced,
+    });
+
+    const odds = previewSpyOdds(NAMES, 1);
+    const alex = odds.find((entry) => entry.name === 'Alex');
+    const blair = odds.find((entry) => entry.name === 'Blair');
+
+    expect(alex?.deficit).toBeGreaterThan(blair?.deficit ?? 0);
+    expect(alex?.probability).toBeGreaterThan(blair?.probability ?? 0);
   });
 
   it('returns no spies for a zero count or empty player list', () => {

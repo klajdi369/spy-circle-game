@@ -121,4 +121,37 @@ describe('PlayScreen', () => {
     await user.click(screen.getByText('Done'));
     expect(screen.queryByRole('dialog', { name: 'Player Names' })).not.toBeInTheDocument();
   });
+
+  it('hides fairness debug tools by default', () => {
+    renderPlayScreen();
+    expect(
+      screen.queryByRole('button', { name: /Fairness Debug/ }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('shows spy odds and expiry in the fairness debug modal', async () => {
+    localStorage.setItem(
+      'spy-circle-settings',
+      JSON.stringify({
+        showCategoryToSpies: false,
+        sound: true,
+        vibration: true,
+        theme: 'dark',
+        preventScreenSleep: true,
+        confirmBeforeLeaving: true,
+        lastTimerDuration: 300,
+        debugFairness: true,
+      }),
+    );
+    const user = userEvent.setup();
+    renderPlayScreen();
+
+    await user.click(screen.getByRole('button', { name: /Fairness Debug/ }));
+
+    const dialog = screen.getByRole('dialog', { name: 'Fairness Debug' });
+    expect(within(dialog).getByText('Next spy odds')).toBeInTheDocument();
+    expect(within(dialog).getByText('Player 1')).toBeInTheDocument();
+    expect(within(dialog).getByText(/words left in this cycle/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/No fairness history stored yet/)).toBeInTheDocument();
+  });
 });

@@ -1,6 +1,11 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { Category } from '../../types/words';
-import { buildWordPool, drawWord, pickRandomWord } from '../../logic/wordSelection';
+import {
+  buildWordPool,
+  drawWord,
+  getWordBagStatus,
+  pickRandomWord,
+} from '../../logic/wordSelection';
 
 function category(id: string, words: string[]): Category {
   return {
@@ -130,5 +135,15 @@ describe('drawWord', () => {
     animals.words.push('Cat');
     const next = drawWord([animals], { wildcardChance: 0 })?.word;
     expect(next).toBe('Cat');
+  });
+
+  it('reports how many unique words are left in the bag', () => {
+    const categories = [category('animals', ['Dog', 'Cat', 'Wolf'])];
+
+    expect(getWordBagStatus(categories)).toEqual({ remaining: 0, total: 3 });
+
+    drawWord(categories, { wildcardChance: 0 });
+
+    expect(getWordBagStatus(categories)).toEqual({ remaining: 2, total: 3 });
   });
 });

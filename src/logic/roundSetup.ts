@@ -22,11 +22,10 @@ export interface RoundSetupResult {
   players: Player[];
 }
 
-/**
- * Build everything needed to start a round. Shared by the setup screen and
- * "Play Again" so both paths use the same selection rules.
- */
-export function createRoundSetup(input: RoundSetupInput): RoundSetupResult | undefined {
+/** Resolve the names that will be used for the next round. */
+export function resolvePlayerNames(
+  input: Pick<RoundSetupInput, 'playerCount' | 'usePlayerNames' | 'playerNames'>,
+): string[] {
   const names = input.usePlayerNames
     ? input.playerNames
         .slice(0, input.playerCount)
@@ -37,6 +36,16 @@ export function createRoundSetup(input: RoundSetupInput): RoundSetupResult | und
   while (names.length < input.playerCount) {
     names.push(`Player ${names.length + 1}`);
   }
+
+  return names;
+}
+
+/**
+ * Build everything needed to start a round. Shared by the setup screen and
+ * "Play Again" so both paths use the same selection rules.
+ */
+export function createRoundSetup(input: RoundSetupInput): RoundSetupResult | undefined {
+  const names = resolvePlayerNames(input);
 
   const choice = input.balance
     ? drawWord(input.categories)

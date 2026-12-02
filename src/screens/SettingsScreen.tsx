@@ -1,5 +1,5 @@
 import { useState, useCallback } from 'react';
-import { Monitor, Moon, Sun, AlertTriangle } from 'lucide-react';
+import { Monitor, Moon, Sun, AlertTriangle, Bug } from 'lucide-react';
 import { Button } from '../components/shared/Button';
 import { Toggle } from '../components/shared/Toggle';
 import { Modal } from '../components/shared/Modal';
@@ -120,6 +120,25 @@ export function SettingsScreen() {
               checked={settings.confirmBeforeLeaving}
               onChange={(v) => updateSetting('confirmBeforeLeaving', v)}
             />
+          </div>
+        </div>
+      </div>
+
+      <div className={styles.section}>
+        <div className={styles.sectionTitle}>
+          <Bug size={14} style={{ display: 'inline', marginRight: 4 }} />
+          Debug
+        </div>
+        <div className={styles.card}>
+          <div className={styles.row}>
+            <Toggle
+              label="Show fairness debug info"
+              checked={settings.debugFairness}
+              onChange={(v) => updateSetting('debugFairness', v)}
+            />
+            <p style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-muted)', marginTop: 'var(--space-sm)' }}>
+              Adds a Fairness Debug button on the Play screen with next-round spy odds, word bag status, and fairness expiry.
+            </p>
           </div>
         </div>
       </div>

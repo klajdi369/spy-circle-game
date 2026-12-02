@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
+  loadFairnessStatus,
   loadSpyStats,
   loadWordDeck,
   resetRoundHistory,
@@ -57,6 +58,43 @@ describe('round history storage', () => {
 
     expect(loadWordDeck()).toEqual({ remaining: [], drawn: [], lastKey: null });
     expect(loadSpyStats()).toEqual({});
+  });
+
+  it('reports when the stored fairness history expires', () => {
+    const now = Date.now();
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        version: 3,
+        updatedAt: now,
+        wordDeck: { remaining: ['dog'], drawn: [], lastKey: null },
+        spyStats: {},
+      }),
+    );
+
+    const status = loadFairnessStatus();
+    expect(status).not.toBeNull();
+    expect(status?.expiresAt).toBe(now + ROUND_HISTORY_TTL_MS);
+    expect(status?.expired).toBe(false);
+  });
+
+  it('reports expired history before it is cleared', () => {
+    const now = Date.now();
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        version: 3,
+        updatedAt: now - ROUND_HISTORY_TTL_MS - 1000,
+        wordDeck: { remaining: ['dog'], drawn: [], lastKey: null },
+        spyStats: {},
+      }),
+    );
+
+    expect(loadFairnessStatus()?.expired).toBe(true);
+  });
+
+  it('returns no status when there is no stored history', () => {
+    expect(loadFairnessStatus()).toBeNull();
   });
 
   it('keeps fairness history inside the inactivity window', () => {

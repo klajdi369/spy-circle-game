@@ -10,6 +10,7 @@ export interface AppSettings {
   confirmBeforeLeaving: boolean;
   lastTimerDuration: number | null;
   balanceRounds: boolean;
+  debugFairness: boolean;
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
@@ -22,4 +23,5 @@ export const DEFAULT_SETTINGS: AppSettings = {
   confirmBeforeLeaving: true,
   lastTimerDuration: 300,
   balanceRounds: true,
+  debugFairness: false,
 };

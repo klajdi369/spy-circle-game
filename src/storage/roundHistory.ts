@@ -22,6 +22,12 @@ export interface SpyStat {
 
 export type SpyStats = Record<string, SpyStat>;
 
+export interface FairnessStatus {
+  updatedAt: number;
+  expiresAt: number;
+  expired: boolean;
+}
+
 interface RoundHistory {
   version: number;
   updatedAt: number;
@@ -179,6 +185,19 @@ export function saveSpyStats(stats: SpyStats): void {
   const history = loadRoundHistory();
   history.spyStats = stats;
   saveRoundHistory(history);
+}
+
+/** Debug view of the stored fairness history's expiry. */
+export function loadFairnessStatus(): FairnessStatus | null {
+  const stored = safeGetJSON<unknown>(STORAGE_KEY, null);
+  if (!isRoundHistory(stored)) return null;
+
+  const expiresAt = stored.updatedAt + ROUND_HISTORY_TTL_MS;
+  return {
+    updatedAt: stored.updatedAt,
+    expiresAt,
+    expired: Date.now() >= expiresAt,
+  };
 }
 
 /** Clear all fairness history (used by "Reset all data"). */

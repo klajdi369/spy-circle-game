@@ -93,3 +93,62 @@ export function pickBalancedSpies(names: string[], spyCount: number): number[] {
 
   return chosen.sort((a, b) => a - b);
 }
+
+export interface SpyOddsEntry {
+  index: number;
+  name: string;
+  expectedSpyTurns: number;
+  spyTurns: number;
+  deficit: number;
+  weight: number;
+  probability: number;
+}
+
+/**
+ * Debug preview of the next round's weighted pick without mutating history.
+ * The percentages are the odds of being the first spy; additional spies are
+ * drawn without replacement after that.
+ */
+export function previewSpyOdds(names: string[], spyCount: number): SpyOddsEntry[] {
+  if (names.length === 0 || spyCount <= 0) {
+    return names.map((name, index) => ({
+      index,
+      name,
+      expectedSpyTurns: 0,
+      spyTurns: 0,
+      deficit: 0,
+      weight: 0,
+      probability: 0,
+    }));
+  }
+
+  const stats = loadSpyStats();
+  const identities = playerIdentities(names);
+  const count = Math.min(spyCount, identities.length);
+  const expectedThisGame = count / identities.length;
+
+  const rows: SpyOddsEntry[] = identities.map((identity, index) => {
+    const stat = stats[identity] ?? { expectedSpyTurns: 0, spyTurns: 0 };
+    const expectedSpyTurns = stat.expectedSpyTurns + expectedThisGame;
+    const spyTurns = stat.spyTurns;
+    const deficit = expectedSpyTurns - spyTurns;
+    return {
+      index,
+      name: names[index],
+      expectedSpyTurns,
+      spyTurns,
+      deficit,
+      weight: spyWeight(deficit),
+      probability: 0,
+    };
+  });
+
+  const totalWeight = rows.reduce((sum, row) => sum + row.weight, 0);
+  if (totalWeight > 0) {
+    for (const row of rows) {
+      row.probability = row.weight / totalWeight;
+    }
+  }
+
+  return rows;
+}

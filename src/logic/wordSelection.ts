@@ -68,6 +68,22 @@ const DEFAULT_WILDCARD_CHANCE = 0.3;
  * the whole pool instead. That occasional repeat is deliberate: without it,
  * players who remember the used words could predict the final few words.
  */
+export interface WordBagStatus {
+  remaining: number;
+  total: number;
+}
+
+/** Debug view of how much of the current word cycle is left. */
+export function getWordBagStatus(categories: Category[]): WordBagStatus {
+  const entries = buildPoolEntries(categories);
+  const poolKeys = new Set(entries.map(({ key }) => key));
+  const deck = loadWordDeck();
+  return {
+    remaining: deck.remaining.filter((key) => poolKeys.has(key)).length,
+    total: entries.length,
+  };
+}
+
 export function drawWord(
   categories: Category[],
   options: DrawWordOptions = {},

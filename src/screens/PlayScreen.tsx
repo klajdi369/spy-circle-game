@@ -1,5 +1,5 @@
 import { useState, useMemo, useCallback } from 'react';
-import { Eye, Users, Clock, ChevronRight } from 'lucide-react';
+import { Eye, Users, Clock, ChevronRight, Bug } from 'lucide-react';
 import { useGame } from '../hooks/useGame';
 import { useWordLibrary } from '../hooks/useWordLibrary';
 import { useSettings } from '../hooks/useSettings';
@@ -10,7 +10,10 @@ import { Stepper } from '../components/shared/Stepper';
 import { Toggle } from '../components/shared/Toggle';
 import { validateSpyCount, clampSpyCount, hasUsableWords } from '../logic/validation';
 import { generateDefaultNames, preserveNames } from '../logic/playerNames';
-import { createRoundSetup } from '../logic/roundSetup';
+import { createRoundSetup, resolvePlayerNames } from '../logic/roundSetup';
+import { previewSpyOdds } from '../logic/spySelection';
+import { getWordBagStatus } from '../logic/wordSelection';
+import { loadFairnessStatus } from '../storage/roundHistory';
 import type { GameConfig } from '../types/game';
 import styles from './PlayScreen.module.css';
 
@@ -24,6 +27,14 @@ const TIMER_OPTIONS = [
   { label: '15 min', value: 900 },
   { label: 'None', value: null as number | null },
 ];
+
+function formatRemaining(ms: number): string {
+  if (ms <= 0) return 'Expired';
+  const totalMinutes = Math.ceil(ms / 60_000);
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
+  return hours > 0 ? `${hours}h ${minutes}m` : `${minutes}m`;
+}
 
 export function PlayScreen() {
   const { state, startGame } = useGame();
@@ -43,6 +54,7 @@ export function PlayScreen() {
       : generateDefaultNames(playerCount),
   );
   const [error, setError] = useState<string | null>(null);
+  const [debugOpen, setDebugOpen] = useState(false);
 
   const enabledCategories = useMemo(
     () => library.categories.filter((c) => c.enabled && c.words.length > 0),
@@ -57,6 +69,26 @@ export function PlayScreen() {
   const canStart = useMemo(
     () => hasUsableWords(enabledCategories),
     [enabledCategories],
+  );
+
+  const debugNames = useMemo(
+    () => resolvePlayerNames({ playerCount, usePlayerNames, playerNames }),
+    [playerCount, usePlayerNames, playerNames],
+  );
+
+  const debugOdds = useMemo(
+    () => (settings.debugFairness ? previewSpyOdds(debugNames, spyCount) : []),
+    [settings.debugFairness, debugNames, spyCount],
+  );
+
+  const debugStatus = useMemo(
+    () => (debugOpen ? loadFairnessStatus() : null),
+    [debugOpen],
+  );
+
+  const debugWordBag = useMemo(
+    () => (debugOpen ? getWordBagStatus(enabledCategories) : null),
+    [debugOpen, enabledCategories],
   );
 
   // One-line summary of the current name setup, shown on the row that opens the editor.
@@ -223,6 +255,18 @@ export function PlayScreen() {
         >
           Start Game
         </Button>
+        {settings.debugFairness && (
+          <Button
+            variant="ghost"
+            size="small"
+            fullWidth
+            className={styles.debugButton}
+            onClick={() => setDebugOpen(true)}
+          >
+            <Bug size={14} />
+            Fairness Debug
+          </Button>
+        )}
       </div>
 
       <Modal
@@ -266,6 +310,72 @@ export function PlayScreen() {
             Default names (Player 1, Player 2, &hellip;) will be used.
           </p>
         )}
+      </Modal>
+
+      <Modal
+        open={debugOpen}
+        onClose={() => setDebugOpen(false)}
+        title="Fairness Debug"
+        actions={
+          <Button variant="primary" fullWidth onClick={() => setDebugOpen(false)}>
+            Close
+          </Button>
+        }
+      >
+        <div className={styles.debugSection}>
+          <div className={styles.debugLabel}>Fairness memory</div>
+          {debugStatus ? (
+            <>
+              <div className={styles.debugValue}>
+                {debugStatus.expired
+                  ? 'Expired — the next round starts fresh.'
+                  : `Expires in ${formatRemaining(debugStatus.expiresAt - Date.now())}`}
+              </div>
+              <div className={styles.debugMeta}>
+                At {new Date(debugStatus.expiresAt).toLocaleTimeString([], {
+                  hour: '2-digit',
+                  minute: '2-digit',
+                })}
+                {' · '}resets after 3 hours without play
+              </div>
+            </>
+          ) : (
+            <div className={styles.debugValue}>No fairness history stored yet.</div>
+          )}
+        </div>
+
+        <div className={styles.debugSection}>
+          <div className={styles.debugLabel}>
+            {spyCount === 1 ? 'Next spy odds' : 'First-spy odds'}
+          </div>
+          <div className={styles.debugList}>
+            {debugOdds.map((entry) => (
+              <div key={entry.index} className={styles.debugRow}>
+                <span className={styles.debugName}>{entry.name}</span>
+                <span className={styles.debugPercent}>
+                  {Math.round(entry.probability * 100)}%
+                </span>
+                <span className={styles.debugMeta}>
+                  exp {entry.expectedSpyTurns.toFixed(1)} / got {entry.spyTurns}
+                </span>
+              </div>
+            ))}
+          </div>
+          {spyCount > 1 && (
+            <p className={styles.debugMeta}>
+              First-pick odds; additional spies are drawn without replacement.
+            </p>
+          )}
+        </div>
+
+        <div className={styles.debugSection}>
+          <div className={styles.debugLabel}>Word bag</div>
+          <div className={styles.debugValue}>
+            {debugWordBag
+              ? `${debugWordBag.remaining} of ${debugWordBag.total} words left in this cycle`
+              : '—'}
+          </div>
+        </div>
       </Modal>
     </div>
   );
