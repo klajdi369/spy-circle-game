@@ -1,9 +1,9 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
-  loadSpyCounts,
+  loadSpyStats,
   loadWordDeck,
   resetRoundHistory,
-  saveSpyCounts,
+  saveSpyStats,
   saveWordDeck,
 } from '../../storage/roundHistory';
 
@@ -16,29 +16,55 @@ describe('round history storage', () => {
 
   it('returns empty fairness state when nothing is stored', () => {
     expect(loadWordDeck()).toEqual({ remaining: [], drawn: [], lastKey: null });
-    expect(loadSpyCounts()).toEqual({});
+    expect(loadSpyStats()).toEqual({});
   });
 
-  it('persists the word deck without touching spy counts', () => {
-    saveSpyCounts({ 'p:alex': 2 });
+  it('persists the word deck without touching spy stats', () => {
+    saveSpyStats({ 'p:alex': { expectedSpyTurns: 3, spyTurns: 2 } });
     saveWordDeck({ remaining: ['dog'], drawn: ['cat'], lastKey: 'cat' });
 
     expect(loadWordDeck()).toEqual({ remaining: ['dog'], drawn: ['cat'], lastKey: 'cat' });
-    expect(loadSpyCounts()).toEqual({ 'p:alex': 2 });
+    expect(loadSpyStats()).toEqual({
+      'p:alex': { expectedSpyTurns: 3, spyTurns: 2 },
+    });
   });
 
-  it('persists spy counts without touching the word deck', () => {
+  it('persists spy stats without touching the word deck', () => {
     saveWordDeck({ remaining: ['dog'], drawn: [], lastKey: 'cat' });
-    saveSpyCounts({ 'p:alex': 1, 'p:blair': 3 });
+    saveSpyStats({
+      'p:alex': { expectedSpyTurns: 2, spyTurns: 1 },
+      'p:blair': { expectedSpyTurns: 2, spyTurns: 3 },
+    });
 
     expect(loadWordDeck()).toEqual({ remaining: ['dog'], drawn: [], lastKey: 'cat' });
-    expect(loadSpyCounts()).toEqual({ 'p:alex': 1, 'p:blair': 3 });
+    expect(loadSpyStats()).toEqual({
+      'p:alex': { expectedSpyTurns: 2, spyTurns: 1 },
+      'p:blair': { expectedSpyTurns: 2, spyTurns: 3 },
+    });
+  });
+
+  it('migrates a v1 word deck while resetting the old spy counts', () => {
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        version: 1,
+        wordDeck: { remaining: ['dog', 'cat'], drawn: ['wolf'], lastKey: 'wolf' },
+        spyCounts: { 'p:alex': 20, 'p:blair': 1 },
+      }),
+    );
+
+    expect(loadWordDeck()).toEqual({
+      remaining: ['dog', 'cat'],
+      drawn: ['wolf'],
+      lastKey: 'wolf',
+    });
+    expect(loadSpyStats()).toEqual({});
   });
 
   it('falls back to empty state when stored data is malformed', () => {
     localStorage.setItem(STORAGE_KEY, '{not json');
     expect(loadWordDeck()).toEqual({ remaining: [], drawn: [], lastKey: null });
-    expect(loadSpyCounts()).toEqual({});
+    expect(loadSpyStats()).toEqual({});
   });
 
   it('rejects stored data with an unexpected version', () => {
@@ -47,21 +73,21 @@ describe('round history storage', () => {
       JSON.stringify({
         version: 99,
         wordDeck: { remaining: ['dog'], drawn: [], lastKey: null },
-        spyCounts: { 'p:alex': 5 },
+        spyStats: { 'p:alex': { expectedSpyTurns: 5, spyTurns: 1 } },
       }),
     );
 
     expect(loadWordDeck()).toEqual({ remaining: [], drawn: [], lastKey: null });
-    expect(loadSpyCounts()).toEqual({});
+    expect(loadSpyStats()).toEqual({});
   });
 
   it('reset clears both pieces of state', () => {
     saveWordDeck({ remaining: ['dog'], drawn: [], lastKey: 'dog' });
-    saveSpyCounts({ 'p:alex': 1 });
+    saveSpyStats({ 'p:alex': { expectedSpyTurns: 1, spyTurns: 1 } });
 
     resetRoundHistory();
 
     expect(loadWordDeck()).toEqual({ remaining: [], drawn: [], lastKey: null });
-    expect(loadSpyCounts()).toEqual({});
+    expect(loadSpyStats()).toEqual({});
   });
 });

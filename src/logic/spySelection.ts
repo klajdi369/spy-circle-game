@@ -1,5 +1,35 @@
-import { loadSpyCounts, saveSpyCounts } from '../storage/roundHistory';
+import { loadSpyStats, saveSpyStats } from '../storage/roundHistory';
 import { randomInt } from './random';
+
+/** Cap how much a player can be favoured or penalised by old history. */
+const MAX_DEFICIT = 3;
+
+/**
+ * A player who is one spy turn "behind" their attendance-adjusted expectation
+ * gets a higher weight; a player who is ahead gets a lower one. The curve is
+ * soft enough that the role is still unpredictable.
+ */
+function spyWeight(deficit: number): number {
+  const clamped = Math.min(Math.max(deficit, -MAX_DEFICIT), MAX_DEFICIT);
+  return Math.exp(1.5 * clamped);
+}
+
+/** Weighted random in [0, 1) backed by the crypto RNG. */
+function randomFloat(): number {
+  return randomInt(0, 1_000_000) / 1_000_000;
+}
+
+/** Weighted pick without replacement. */
+function pickWeightedIndex(available: number[], weights: number[]): number {
+  const total = weights.reduce((sum, weight) => sum + weight, 0);
+  let roll = randomFloat() * total;
+
+  for (let i = 0; i < available.length; i++) {
+    roll -= weights[i];
+    if (roll < 0) return i;
+  }
+  return available.length - 1;
+}
 
 /**
  * Build a stable identity for every seat.
@@ -19,63 +49,47 @@ function playerIdentities(names: string[]): string[] {
   });
 }
 
-/** Cap how far behind a player can fall before their advantage stops growing. */
-const MAX_DEFICIT = 4;
-
 /**
- * Players who have had fewer spy turns get a higher weight, but nobody is
- * ever guaranteed or excluded. The strong curve keeps counts close over time
- * while leaving a small chance that a recent spy repeats, so the role cannot
- * be predicted from the previous round.
- */
-function spyWeight(count: number, maxCount: number): number {
-  const deficit = Math.min(Math.max(maxCount - count, 0), MAX_DEFICIT);
-  return (deficit + 1) ** 4;
-}
-
-/** Weighted pick without replacement. */
-function pickWeightedIndex(available: number[], weights: number[]): number {
-  const total = weights.reduce((sum, weight) => sum + weight, 0);
-  let roll = randomInt(0, total);
-
-  for (let i = 0; i < available.length; i++) {
-    roll -= weights[i];
-    if (roll < 0) return i;
-  }
-  return available.length - 1;
-}
-
-/**
- * Pick spies with a weighted preference for players who have had fewer turns,
- * randomising the rest. Counts are persisted, so roles are spread across
- * everyone who has played, not just within the current sitting — but the next
- * spy is still genuinely uncertain.
+ * Pick spies with a weighted preference for players who are below their own
+ * attendance-adjusted spy rate, randomising the rest.
+ *
+ * Each present player's expectation grows by the current game's spy odds
+ * (spyCount / playerCount). A player who was absent accumulates nothing, so
+ * they are never treated as "owed" turns when they come back. Actual spy
+ * turns are stored separately, so the comparison stays fair even when the
+ * group size or spy count changes between games.
  */
 export function pickBalancedSpies(names: string[], spyCount: number): number[] {
   if (names.length === 0 || spyCount <= 0) return [];
 
-  const counts = loadSpyCounts();
+  const stats = loadSpyStats();
   const identities = playerIdentities(names);
-  const maxCount = Math.max(...identities.map((identity) => counts[identity] ?? 0));
+  const count = Math.min(spyCount, identities.length);
+  const expectedThisGame = count / identities.length;
+
+  for (const identity of identities) {
+    const stat = stats[identity] ?? { expectedSpyTurns: 0, spyTurns: 0 };
+    stat.expectedSpyTurns += expectedThisGame;
+    stats[identity] = stat;
+  }
 
   const available = identities.map((_, index) => index);
   const chosen: number[] = [];
-  const count = Math.min(spyCount, identities.length);
 
   for (let i = 0; i < count; i++) {
-    const weights = available.map((index) =>
-      spyWeight(counts[identities[index]] ?? 0, maxCount),
-    );
+    const weights = available.map((index) => {
+      const stat = stats[identities[index]];
+      return spyWeight(stat.expectedSpyTurns - stat.spyTurns);
+    });
     const pickedIndex = pickWeightedIndex(available, weights);
     chosen.push(available[pickedIndex]);
     available.splice(pickedIndex, 1);
   }
 
   for (const index of chosen) {
-    const identity = identities[index];
-    counts[identity] = (counts[identity] ?? 0) + 1;
+    stats[identities[index]].spyTurns += 1;
   }
-  saveSpyCounts(counts);
+  saveSpyStats(stats);
 
   return chosen.sort((a, b) => a - b);
 }

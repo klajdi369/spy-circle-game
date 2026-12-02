@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { pickBalancedSpies } from '../../logic/spySelection';
-import { saveSpyCounts } from '../../storage/roundHistory';
+import { saveSpyStats } from '../../storage/roundHistory';
 
 const NAMES = ['Alex', 'Blair', 'Casey', 'Drew'];
 
@@ -39,13 +39,40 @@ describe('pickBalancedSpies', () => {
     expect(immediateRepeats).toBeGreaterThan(0);
   });
 
-  it('strongly favours players who have had fewer turns', () => {
+  it('favours players who are behind their attendance-adjusted spy rate', () => {
     const picked: Record<string, number> = { Alex: 0, Blair: 0, Casey: 0, Drew: 0 };
+    const balanced = { expectedSpyTurns: 8, spyTurns: 8 };
 
-    // A single pick from the same unfair state, repeated 1000 times.
     for (let trial = 0; trial < 1000; trial++) {
       localStorage.clear();
-      saveSpyCounts({ 'p:alex': 4 });
+      saveSpyStats({
+        'p:alex': { expectedSpyTurns: 8, spyTurns: 4 },
+        'p:blair': balanced,
+        'p:casey': balanced,
+        'p:drew': balanced,
+      });
+      const [index] = pickBalancedSpies(NAMES, 1);
+      picked[NAMES[index]] += 1;
+    }
+
+    expect(picked.Alex).toBeGreaterThan(800);
+    expect(picked.Blair).toBeLessThan(150);
+    expect(picked.Casey).toBeLessThan(150);
+    expect(picked.Drew).toBeLessThan(150);
+  });
+
+  it('discourages players who are ahead of their attendance-adjusted spy rate', () => {
+    const picked: Record<string, number> = { Alex: 0, Blair: 0, Casey: 0, Drew: 0 };
+    const balanced = { expectedSpyTurns: 8, spyTurns: 8 };
+
+    for (let trial = 0; trial < 1000; trial++) {
+      localStorage.clear();
+      saveSpyStats({
+        'p:alex': { expectedSpyTurns: 8, spyTurns: 12 },
+        'p:blair': balanced,
+        'p:casey': balanced,
+        'p:drew': balanced,
+      });
       const [index] = pickBalancedSpies(NAMES, 1);
       picked[NAMES[index]] += 1;
     }
@@ -54,6 +81,29 @@ describe('pickBalancedSpies', () => {
     expect(picked.Blair).toBeGreaterThan(200);
     expect(picked.Casey).toBeGreaterThan(200);
     expect(picked.Drew).toBeGreaterThan(200);
+  });
+
+  it('does not treat occasional or new players as "owed" spy turns', () => {
+    const names = [...NAMES, 'Evan'];
+    const regular = { expectedSpyTurns: 20, spyTurns: 20 };
+    let evanPicks = 0;
+
+    for (let trial = 0; trial < 1000; trial++) {
+      localStorage.clear();
+      saveSpyStats({
+        'p:alex': regular,
+        'p:blair': regular,
+        'p:casey': regular,
+        'p:drew': regular,
+      });
+      const [index] = pickBalancedSpies(names, 1);
+      if (index === 4) evanPicks += 1;
+    }
+
+    // Evan has no history, but the regulars are exactly on their expected
+    // rate, so everyone should get roughly an equal 20% chance.
+    expect(evanPicks).toBeGreaterThan(150);
+    expect(evanPicks).toBeLessThan(250);
   });
 
   it('balances multiple spies and never picks the same player twice in a round', () => {
@@ -84,7 +134,10 @@ describe('pickBalancedSpies', () => {
 
     for (let trial = 0; trial < 500; trial++) {
       localStorage.clear();
-      saveSpyCounts({ 'p:alex': 4 });
+      saveSpyStats({
+        'p:alex': { expectedSpyTurns: 8, spyTurns: 12 },
+        'p:alex#2': { expectedSpyTurns: 8, spyTurns: 8 },
+      });
       const [index] = pickBalancedSpies(names, 1);
       if (index === 0) firstSeatPicks++;
       else secondSeatPicks++;

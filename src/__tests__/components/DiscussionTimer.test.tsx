@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { describe, it, expect, beforeEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { GameProvider } from '../../hooks/gameProvider';
 import { useGame } from '../../hooks/useGame';
@@ -59,9 +59,7 @@ describe('DiscussionTimer card review', () => {
       </GameProvider>,
     );
 
-    await waitFor(() => {
-      expect(screen.getByText('5:00')).toBeInTheDocument();
-    });
+    await screen.findByRole('button', { name: 'Show My Card' });
 
     await user.click(screen.getByRole('button', { name: 'Show My Card' }));
 
@@ -87,9 +85,7 @@ describe('DiscussionTimer card review', () => {
       </GameProvider>,
     );
 
-    await waitFor(() => {
-      expect(screen.getByText('5:00')).toBeInTheDocument();
-    });
+    await screen.findByRole('button', { name: 'Show My Card' });
 
     await user.click(screen.getByRole('button', { name: 'Pause' }));
     await user.click(screen.getByRole('button', { name: 'Show My Card' }));

@@ -89,7 +89,7 @@ All changes persist in localStorage.
 
 All word data is stored in your browser's `localStorage` under the key `spy-circle-word-library`. The data is versioned (currently v1) so future migrations are possible. Predefined categories are seeded on first launch from the built-in TypeScript data file. Custom categories have `isPredefined: false` and can be deleted.
 
-Fairness history — the remaining words in the current shuffle cycle and each player's spy-turn count — is stored under `spy-circle-round-history`. It survives restarts and is cleared by Settings → Reset All Data.
+Fairness history — the remaining words in the current shuffle cycle and each player's attendance-adjusted spy turns — is stored under `spy-circle-round-history`. It survives restarts and is cleared by Settings → Reset All Data.
 
 ## How to Restore Default Words
 
