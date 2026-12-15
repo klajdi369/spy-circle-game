@@ -13,6 +13,7 @@ interface RoleReviewModalProps {
   secretWord: string;
   category: string;
   showCategoryToSpies: boolean;
+  spiesKnowEachOther?: boolean;
   onClose: () => void;
 }
 
@@ -23,6 +24,7 @@ export function RoleReviewModal({
   secretWord,
   category,
   showCategoryToSpies,
+  spiesKnowEachOther = false,
   onClose,
 }: RoleReviewModalProps) {
   const [selectedPlayerId, setSelectedPlayerId] = useState<number | null>(null);
@@ -34,6 +36,13 @@ export function RoleReviewModal({
     selectedPlayerId === null
       ? null
       : players.find((player) => player.id === selectedPlayerId) ?? null;
+
+  const otherSpies =
+    selectedPlayer?.isSpy && spiesKnowEachOther
+      ? players
+          .filter((player) => player.isSpy && player.id !== selectedPlayer.id)
+          .map((player) => player.name)
+      : [];
 
   const handleSelectPlayer = (playerId: number) => {
     setSeenPlayerIds((previous) => {
@@ -81,6 +90,7 @@ export function RoleReviewModal({
               secretWord={secretWord}
               category={category}
               showCategory={!selectedPlayer.isSpy || showCategoryToSpies}
+              otherSpies={otherSpies}
             />
           </div>
 

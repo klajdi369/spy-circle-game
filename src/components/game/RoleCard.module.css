@@ -186,6 +186,33 @@
   max-width: 260px;
 }
 
+.spyAllies {
+  margin-top: var(--space-md);
+  padding: var(--space-sm) var(--space-md);
+  border-radius: var(--radius-md);
+  background: rgba(245, 158, 11, 0.1);
+  border: 1px solid rgba(245, 158, 11, 0.3);
+  position: relative;
+  z-index: 1;
+  max-width: 100%;
+}
+
+.spyAlliesLabel {
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--color-text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  margin-bottom: 2px;
+}
+
+.spyAlliesNames {
+  font-size: var(--text-sm);
+  font-weight: 700;
+  color: var(--color-text);
+  word-break: break-word;
+}
+
 .spyCategory {
   font-size: var(--text-sm);
   color: var(--color-text-secondary);

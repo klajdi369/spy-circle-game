@@ -177,6 +177,7 @@ export function DiscussionTimer() {
         secretWord={state.secretWord}
         category={state.category}
         showCategoryToSpies={settings.showCategoryToSpies}
+        spiesKnowEachOther={settings.spiesKnowEachOther}
         onClose={handleCloseReview}
       />
     </div>

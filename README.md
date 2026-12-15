@@ -119,6 +119,7 @@ The installed app works fully offline after the first load.
 ## Settings
 
 - **Show category to spies** — when on, spies see the word's category
+- **Spies know each other** — when on, spies see the names of the other spies on their role card
 - **Balance words and spy roles** — spreads words and spy turns evenly across sessions, with deliberate randomness so the next word or spy cannot be predicted
 - **Sound** — enable/disable sound effects
 - **Vibration** — enable/disable vibration on timer expiry

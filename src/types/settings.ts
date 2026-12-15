@@ -3,6 +3,7 @@ export type ThemeMode = 'dark' | 'light' | 'system';
 export interface AppSettings {
   showCategoryToSpies: boolean;
   showCategoryInResults: boolean;
+  spiesKnowEachOther: boolean;
   sound: boolean;
   vibration: boolean;
   theme: ThemeMode;
@@ -16,6 +17,7 @@ export interface AppSettings {
 export const DEFAULT_SETTINGS: AppSettings = {
   showCategoryToSpies: false,
   showCategoryInResults: true,
+  spiesKnowEachOther: false,
   sound: true,
   vibration: true,
   theme: 'dark',

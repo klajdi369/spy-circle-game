@@ -53,6 +53,7 @@ interface RoleCardContentProps {
   secretWord: string;
   category: string;
   showCategory: boolean;
+  otherSpies?: string[];
 }
 
 /** The inside of a revealed role card, shared by the setup flow and the
@@ -62,6 +63,7 @@ export function RoleCardContent({
   secretWord,
   category,
   showCategory,
+  otherSpies = [],
 }: RoleCardContentProps) {
   if (player.isSpy) {
     return (
@@ -76,6 +78,14 @@ export function RoleCardContent({
           and try to blend in. If you discover the word, you can still win.
           If you get caught, you may get one chance to guess the word.
         </p>
+        {otherSpies.length > 0 && (
+          <div className={styles.spyAllies}>
+            <div className={styles.spyAlliesLabel}>
+              {otherSpies.length === 1 ? 'Your fellow spy' : 'Your fellow spies'}
+            </div>
+            <div className={styles.spyAlliesNames}>{otherSpies.join(', ')}</div>
+          </div>
+        )}
         {showCategory && (
           <div className={styles.spyCategory}>
             Category: {category}
@@ -104,6 +114,12 @@ export function RoleCardRevealed() {
   const revealedAtRef = useRef<number>(Date.now());
 
   const showCategory = !player.isSpy || settings.showCategoryToSpies;
+  const otherSpies =
+    player.isSpy && settings.spiesKnowEachOther
+      ? state.players
+          .filter((p) => p.isSpy && p.id !== player.id)
+          .map((p) => p.name)
+      : [];
 
   const handleHide = useCallback(() => {
     if (Date.now() - revealedAtRef.current < HIDE_GUARD_MS) return;
@@ -134,6 +150,7 @@ export function RoleCardRevealed() {
           secretWord={state.secretWord}
           category={state.category}
           showCategory={showCategory}
+          otherSpies={otherSpies}
         />
       </div>
 

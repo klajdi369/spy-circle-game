@@ -161,10 +161,12 @@ export function HowToPlayScreen() {
         </h2>
         <div className={styles.tipCard}>
           <div className={styles.tipText}>
-            With multiple spies, they don&apos;t know who each other are. This adds
-            an extra layer of strategy — spies must identify their allies while
-            avoiding detection. Pay attention to who seems to be struggling to
-            give specific answers.
+            By default, multiple spies don&apos;t know who each other are, which
+            adds an extra layer of strategy — spies must identify their allies
+            while avoiding detection. You can turn on &ldquo;Spies know each
+            other&rdquo; in Settings so each spy sees the other spies on their
+            role card. Either way, pay attention to who seems to be struggling
+            to give specific answers.
           </div>
         </div>
       </div>

@@ -89,6 +89,54 @@ describe('RoleReviewModal', () => {
     expect(screen.queryByText('Dog')).not.toBeInTheDocument();
   });
 
+  it('shows the other spies to a spy when spies know each other', async () => {
+    const user = userEvent.setup();
+    const multiSpyPlayers: Player[] = [
+      { id: 0, name: 'Alice', isSpy: false },
+      { id: 1, name: 'Bob', isSpy: true },
+      { id: 2, name: 'Carol', isSpy: true },
+    ];
+    renderModal({ players: multiSpyPlayers, spiesKnowEachOther: true });
+
+    await user.click(screen.getByRole('button', { name: 'Bob' }));
+
+    expect(screen.getByText('Your fellow spy')).toBeInTheDocument();
+    expect(screen.getByText('Carol')).toBeInTheDocument();
+    expect(screen.queryByText('Alice')).not.toBeInTheDocument();
+    expect(screen.queryByText('Bob')).not.toBeInTheDocument();
+  });
+
+  it('lists all other spies for a spy when there are more than two', async () => {
+    const user = userEvent.setup();
+    const multiSpyPlayers: Player[] = [
+      { id: 0, name: 'Alice', isSpy: true },
+      { id: 1, name: 'Bob', isSpy: true },
+      { id: 2, name: 'Carol', isSpy: true },
+      { id: 3, name: 'Dave', isSpy: false },
+    ];
+    renderModal({ players: multiSpyPlayers, spiesKnowEachOther: true });
+
+    await user.click(screen.getByRole('button', { name: 'Alice' }));
+
+    expect(screen.getByText('Your fellow spies')).toBeInTheDocument();
+    expect(screen.getByText('Bob, Carol')).toBeInTheDocument();
+  });
+
+  it('hides the other spies when the setting is disabled', async () => {
+    const user = userEvent.setup();
+    const multiSpyPlayers: Player[] = [
+      { id: 0, name: 'Alice', isSpy: false },
+      { id: 1, name: 'Bob', isSpy: true },
+      { id: 2, name: 'Carol', isSpy: true },
+    ];
+    renderModal({ players: multiSpyPlayers });
+
+    await user.click(screen.getByRole('button', { name: 'Bob' }));
+
+    expect(screen.queryByText(/fellow spy/i)).not.toBeInTheDocument();
+    expect(screen.queryByText('Carol')).not.toBeInTheDocument();
+  });
+
   it('returns to the player list when the card is hidden', async () => {
     const user = userEvent.setup();
     renderModal();

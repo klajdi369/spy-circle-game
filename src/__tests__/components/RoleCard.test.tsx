@@ -162,6 +162,102 @@ describe('RoleCard tap flow', () => {
   });
 });
 
+const spyConfig: GameConfig = {
+  ...config,
+  playerCount: 3,
+  spyCount: 2,
+  playerNames: ['Alice', 'Bob', 'Carol'],
+};
+
+const spyPlayers: Player[] = [
+  { id: 0, name: 'Alice', isSpy: true },
+  { id: 1, name: 'Bob', isSpy: false },
+  { id: 2, name: 'Carol', isSpy: true },
+];
+
+/** Reveals the first spy's card in a game with two spies. */
+function TwoSpyHarness() {
+  const { state, dispatch } = useGame();
+
+  useEffect(() => {
+    if (state.phase === 'setup') {
+      dispatch({
+        type: 'START_GAME',
+        config: spyConfig,
+        secretWord: 'Dog',
+        category: 'Animals',
+        players: spyPlayers,
+      });
+    } else if (state.phase === 'handoff') {
+      dispatch({ type: 'SHOW_HANDOFF' });
+    }
+  }, [state.phase, dispatch]);
+
+  if (state.phase === 'concealed') return <RoleCardConcealed />;
+  if (state.phase === 'revealed') return <RoleCardRevealed />;
+  return <span data-testid="phase">{state.phase}</span>;
+}
+
+describe('spies knowing each other', () => {
+  it('shows the other spy on the spy card when the setting is enabled', async () => {
+    localStorage.setItem(
+      'spy-circle-settings',
+      JSON.stringify({ spiesKnowEachOther: true }),
+    );
+    const user = userEvent.setup();
+    render(
+      <GameProvider>
+        <TwoSpyHarness />
+      </GameProvider>,
+    );
+
+    await user.click(screen.getByRole('button', { name: /reveal/i }));
+
+    expect(screen.getByText('You are a spy')).toBeInTheDocument();
+    expect(screen.getByText('Your fellow spy')).toBeInTheDocument();
+    expect(screen.getByText('Carol')).toBeInTheDocument();
+    expect(screen.queryByText('Bob')).not.toBeInTheDocument();
+    expect(screen.queryByText('Alice')).not.toBeInTheDocument();
+  });
+
+  it('hides the other spy when the setting is disabled', async () => {
+    const user = userEvent.setup();
+    render(
+      <GameProvider>
+        <TwoSpyHarness />
+      </GameProvider>,
+    );
+
+    await user.click(screen.getByRole('button', { name: /reveal/i }));
+
+    expect(screen.getByText('You are a spy')).toBeInTheDocument();
+    expect(screen.queryByText(/fellow spy/i)).not.toBeInTheDocument();
+    expect(screen.queryByText('Carol')).not.toBeInTheDocument();
+  });
+
+  it('shows nothing extra when there is only one spy', async () => {
+    localStorage.setItem(
+      'spy-circle-settings',
+      JSON.stringify({ spiesKnowEachOther: true }),
+    );
+    const nowSpy = vi.spyOn(Date, 'now').mockReturnValue(0);
+    const user = userEvent.setup();
+    try {
+      renderHarness();
+      await user.click(screen.getByRole('button', { name: /reveal/i }));
+      nowSpy.mockReturnValue(1000);
+      await user.click(screen.getByRole('button', { name: /hide/i }));
+
+      await user.click(screen.getByRole('button', { name: /reveal/i }));
+
+      expect(screen.getByText('You are a spy')).toBeInTheDocument();
+      expect(screen.queryByText(/fellow spy/i)).not.toBeInTheDocument();
+    } finally {
+      nowSpy.mockRestore();
+    }
+  });
+});
+
 describe('choosing the starting player', () => {
   it('picks a player on the existing Start Discussion action', async () => {
     const user = userEvent.setup();

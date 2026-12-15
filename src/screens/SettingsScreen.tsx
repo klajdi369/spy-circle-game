@@ -56,6 +56,16 @@ export function SettingsScreen() {
           </div>
           <div className={styles.row}>
             <Toggle
+              label="Spies know each other"
+              checked={settings.spiesKnowEachOther}
+              onChange={(v) => updateSetting('spiesKnowEachOther', v)}
+            />
+            <p style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-muted)', marginTop: 'var(--space-sm)' }}>
+              When there are multiple spies, each spy sees the other spies&apos; names on their role card.
+            </p>
+          </div>
+          <div className={styles.row}>
+            <Toggle
               label="Balance words and spy roles"
               checked={settings.balanceRounds}
               onChange={(v) => updateSetting('balanceRounds', v)}
