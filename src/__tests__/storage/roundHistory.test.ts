@@ -4,7 +4,7 @@ import {
   loadSpyStats,
   loadWordDeck,
   resetRoundHistory,
-  ROUND_HISTORY_TTL_MS,
+  SPY_FAIRNESS_TTL_MS,
   saveSpyStats,
   saveWordDeck,
 } from '../../storage/roundHistory';
@@ -45,28 +45,28 @@ describe('round history storage', () => {
     });
   });
 
-  it('expires fairness history after the inactivity window', () => {
+  it('expires spy fairness but keeps the word bag after inactivity', () => {
     localStorage.setItem(
       STORAGE_KEY,
       JSON.stringify({
-        version: 3,
-        updatedAt: Date.now() - ROUND_HISTORY_TTL_MS - 1000,
+        version: 4,
+        spyStatsUpdatedAt: Date.now() - SPY_FAIRNESS_TTL_MS - 1000,
         wordDeck: { remaining: ['dog'], drawn: ['cat'], lastKey: 'cat' },
         spyStats: { 'p:alex': { expectedSpyTurns: 5, spyTurns: 1 } },
       }),
     );
 
-    expect(loadWordDeck()).toEqual({ remaining: [], drawn: [], lastKey: null });
+    expect(loadWordDeck()).toEqual({ remaining: ['dog'], drawn: ['cat'], lastKey: 'cat' });
     expect(loadSpyStats()).toEqual({});
   });
 
-  it('reports when the stored fairness history expires', () => {
+  it('reports when the stored spy fairness expires', () => {
     const now = Date.now();
     localStorage.setItem(
       STORAGE_KEY,
       JSON.stringify({
-        version: 3,
-        updatedAt: now,
+        version: 4,
+        spyStatsUpdatedAt: now,
         wordDeck: { remaining: ['dog'], drawn: [], lastKey: null },
         spyStats: {},
       }),
@@ -74,17 +74,17 @@ describe('round history storage', () => {
 
     const status = loadFairnessStatus();
     expect(status).not.toBeNull();
-    expect(status?.expiresAt).toBe(now + ROUND_HISTORY_TTL_MS);
+    expect(status?.expiresAt).toBe(now + SPY_FAIRNESS_TTL_MS);
     expect(status?.expired).toBe(false);
   });
 
-  it('reports expired history before it is cleared', () => {
+  it('reports expired spy fairness before it is cleared', () => {
     const now = Date.now();
     localStorage.setItem(
       STORAGE_KEY,
       JSON.stringify({
-        version: 3,
-        updatedAt: now - ROUND_HISTORY_TTL_MS - 1000,
+        version: 4,
+        spyStatsUpdatedAt: now - SPY_FAIRNESS_TTL_MS - 1000,
         wordDeck: { remaining: ['dog'], drawn: [], lastKey: null },
         spyStats: {},
       }),
@@ -97,12 +97,12 @@ describe('round history storage', () => {
     expect(loadFairnessStatus()).toBeNull();
   });
 
-  it('keeps fairness history inside the inactivity window', () => {
+  it('keeps spy fairness inside the inactivity window', () => {
     localStorage.setItem(
       STORAGE_KEY,
       JSON.stringify({
-        version: 3,
-        updatedAt: Date.now() - 1000,
+        version: 4,
+        spyStatsUpdatedAt: Date.now() - 1000,
         wordDeck: { remaining: ['dog'], drawn: ['cat'], lastKey: 'cat' },
         spyStats: { 'p:alex': { expectedSpyTurns: 5, spyTurns: 1 } },
       }),
@@ -112,6 +112,39 @@ describe('round history storage', () => {
     expect(loadSpyStats()).toEqual({
       'p:alex': { expectedSpyTurns: 5, spyTurns: 1 },
     });
+  });
+
+  it('migrates v3 history and keeps the word bag forever', () => {
+    const recent = Date.now() - 1000;
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        version: 3,
+        updatedAt: recent,
+        wordDeck: { remaining: ['dog'], drawn: ['cat'], lastKey: 'cat' },
+        spyStats: { 'p:alex': { expectedSpyTurns: 5, spyTurns: 1 } },
+      }),
+    );
+
+    expect(loadWordDeck()).toEqual({ remaining: ['dog'], drawn: ['cat'], lastKey: 'cat' });
+    expect(loadSpyStats()).toEqual({
+      'p:alex': { expectedSpyTurns: 5, spyTurns: 1 },
+    });
+  });
+
+  it('migrates stale v3 spy fairness without dropping the word bag', () => {
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({
+        version: 3,
+        updatedAt: Date.now() - SPY_FAIRNESS_TTL_MS - 1000,
+        wordDeck: { remaining: ['dog'], drawn: ['cat'], lastKey: 'cat' },
+        spyStats: { 'p:alex': { expectedSpyTurns: 5, spyTurns: 1 } },
+      }),
+    );
+
+    expect(loadWordDeck()).toEqual({ remaining: ['dog'], drawn: ['cat'], lastKey: 'cat' });
+    expect(loadSpyStats()).toEqual({});
   });
 
   it('migrates v2 history while keeping the word deck and spy stats', () => {

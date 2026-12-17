@@ -71,7 +71,7 @@ export function SettingsScreen() {
               onChange={(v) => updateSetting('balanceRounds', v)}
             />
             <p style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-muted)', marginTop: 'var(--space-sm)' }}>
-              Spreads words and spy turns evenly, with enough randomness that the next pick cannot be predicted. History resets after 3 hours without play.
+              Spreads words and spy turns evenly, with enough randomness that the next pick cannot be predicted. Spy fairness resets after 3 hours without play; word history is kept.
             </p>
           </div>
           <div className={styles.row}>
@@ -147,7 +147,7 @@ export function SettingsScreen() {
               onChange={(v) => updateSetting('debugFairness', v)}
             />
             <p style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-muted)', marginTop: 'var(--space-sm)' }}>
-              Adds a Fairness Debug button on the Play screen with next-round spy odds, word bag status, and fairness expiry.
+              Adds a Fairness Debug button on the Play screen with next-round spy odds, word bag status, and spy fairness expiry.
             </p>
           </div>
         </div>

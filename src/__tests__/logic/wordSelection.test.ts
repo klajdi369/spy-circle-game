@@ -146,4 +146,20 @@ describe('drawWord', () => {
 
     expect(getWordBagStatus(categories)).toEqual({ remaining: 2, total: 3 });
   });
+
+  it('keeps the word bag when spy fairness has expired', () => {
+    localStorage.setItem(
+      'spy-circle-round-history',
+      JSON.stringify({
+        version: 4,
+        spyStatsUpdatedAt: Date.now() - 4 * 60 * 60 * 1000,
+        wordDeck: { remaining: ['cat'], drawn: ['dog'], lastKey: 'dog' },
+        spyStats: { 'p:alex': { expectedSpyTurns: 5, spyTurns: 1 } },
+      }),
+    );
+    const categories = [category('animals', ['Dog', 'Cat'])];
+
+    expect(drawWord(categories, { wildcardChance: 0 })?.word).toBe('Cat');
+    expect(getWordBagStatus(categories)).toEqual({ remaining: 0, total: 2 });
+  });
 });

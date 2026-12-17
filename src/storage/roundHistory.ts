@@ -30,16 +30,16 @@ export interface FairnessStatus {
 
 interface RoundHistory {
   version: number;
-  updatedAt: number;
   wordDeck: WordDeck;
   spyStats: SpyStats;
+  spyStatsUpdatedAt: number;
 }
 
 const STORAGE_KEY = 'spy-circle-round-history';
-const VERSION = 3;
+const VERSION = 4;
 
-/** A new sitting should start with a clean slate after this long without play. */
-export const ROUND_HISTORY_TTL_MS = 3 * 60 * 60 * 1000;
+/** Spy fairness starts fresh after this long without play. Word history never expires. */
+export const SPY_FAIRNESS_TTL_MS = 3 * 60 * 60 * 1000;
 
 function emptyWordDeck(): WordDeck {
   return { remaining: [], drawn: [], lastKey: null };
@@ -82,20 +82,46 @@ function isRoundHistory(value: unknown): value is RoundHistory {
   const history = value as Record<string, unknown>;
   return (
     history.version === VERSION &&
-    typeof history.updatedAt === 'number' &&
-    Number.isFinite(history.updatedAt) &&
-    history.updatedAt >= 0 &&
     isWordDeck(history.wordDeck) &&
-    isSpyStats(history.spyStats)
+    isSpyStats(history.spyStats) &&
+    typeof history.spyStatsUpdatedAt === 'number' &&
+    Number.isFinite(history.spyStatsUpdatedAt) &&
+    history.spyStatsUpdatedAt >= 0
   );
 }
 
 function emptyHistory(): RoundHistory {
   return {
     version: VERSION,
-    updatedAt: Date.now(),
     wordDeck: emptyWordDeck(),
     spyStats: {},
+    spyStatsUpdatedAt: Date.now(),
+  };
+}
+
+/**
+ * Version 3 used one timestamp for both word and spy history. Keep the word
+ * bag forever, and keep spy stats only if that shared timestamp is still fresh.
+ */
+function migrateV3(value: unknown): RoundHistory | null {
+  if (!value || typeof value !== 'object') return null;
+  const history = value as Record<string, unknown>;
+  if (
+    history.version !== 3 ||
+    !isWordDeck(history.wordDeck) ||
+    !isSpyStats(history.spyStats) ||
+    typeof history.updatedAt !== 'number' ||
+    !Number.isFinite(history.updatedAt)
+  ) {
+    return null;
+  }
+
+  const expired = Date.now() - history.updatedAt > SPY_FAIRNESS_TTL_MS;
+  return {
+    version: VERSION,
+    wordDeck: history.wordDeck,
+    spyStats: expired ? {} : history.spyStats,
+    spyStatsUpdatedAt: expired ? Date.now() : history.updatedAt,
   };
 }
 
@@ -115,9 +141,9 @@ function migrateV2(value: unknown): RoundHistory | null {
   }
   return {
     version: VERSION,
-    updatedAt: Date.now(),
     wordDeck: history.wordDeck,
     spyStats: history.spyStats,
+    spyStatsUpdatedAt: Date.now(),
   };
 }
 
@@ -132,9 +158,9 @@ function migrateV1(value: unknown): RoundHistory | null {
   if (history.version !== 1 || !isWordDeck(history.wordDeck)) return null;
   return {
     version: VERSION,
-    updatedAt: Date.now(),
     wordDeck: history.wordDeck,
     spyStats: {},
+    spyStatsUpdatedAt: Date.now(),
   };
 }
 
@@ -142,14 +168,19 @@ function loadRoundHistory(): RoundHistory {
   const stored = safeGetJSON<unknown>(STORAGE_KEY, null);
 
   if (isRoundHistory(stored)) {
-    if (Date.now() - stored.updatedAt > ROUND_HISTORY_TTL_MS) {
-      safeRemoveItem(STORAGE_KEY);
-      return emptyHistory();
+    if (Date.now() - stored.spyStatsUpdatedAt > SPY_FAIRNESS_TTL_MS) {
+      const reset = {
+        ...stored,
+        spyStats: {},
+        spyStatsUpdatedAt: Date.now(),
+      };
+      saveRoundHistory(reset);
+      return reset;
     }
     return stored;
   }
 
-  const migrated = migrateV2(stored) ?? migrateV1(stored);
+  const migrated = migrateV3(stored) ?? migrateV2(stored) ?? migrateV1(stored);
   if (migrated) {
     saveRoundHistory(migrated);
     return migrated;
@@ -159,11 +190,10 @@ function loadRoundHistory(): RoundHistory {
 }
 
 function saveRoundHistory(history: RoundHistory): void {
-  history.updatedAt = Date.now();
   safeSetJSON(STORAGE_KEY, history);
 }
 
-/** Read the word bag. */
+/** Read the word bag. Word history persists until Reset All Data. */
 export function loadWordDeck(): WordDeck {
   return loadRoundHistory().wordDeck;
 }
@@ -184,17 +214,18 @@ export function loadSpyStats(): SpyStats {
 export function saveSpyStats(stats: SpyStats): void {
   const history = loadRoundHistory();
   history.spyStats = stats;
+  history.spyStatsUpdatedAt = Date.now();
   saveRoundHistory(history);
 }
 
-/** Debug view of the stored fairness history's expiry. */
+/** Debug view of the spy fairness history's expiry. */
 export function loadFairnessStatus(): FairnessStatus | null {
   const stored = safeGetJSON<unknown>(STORAGE_KEY, null);
   if (!isRoundHistory(stored)) return null;
 
-  const expiresAt = stored.updatedAt + ROUND_HISTORY_TTL_MS;
+  const expiresAt = stored.spyStatsUpdatedAt + SPY_FAIRNESS_TTL_MS;
   return {
-    updatedAt: stored.updatedAt,
+    updatedAt: stored.spyStatsUpdatedAt,
     expiresAt,
     expired: Date.now() >= expiresAt,
   };

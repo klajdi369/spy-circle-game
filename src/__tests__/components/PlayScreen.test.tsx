@@ -152,6 +152,6 @@ describe('PlayScreen', () => {
     expect(within(dialog).getByText('Next spy odds')).toBeInTheDocument();
     expect(within(dialog).getByText('Player 1')).toBeInTheDocument();
     expect(within(dialog).getByText(/words left in this cycle/)).toBeInTheDocument();
-    expect(within(dialog).getByText(/No fairness history stored yet/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/No spy fairness history stored yet/)).toBeInTheDocument();
   });
 });

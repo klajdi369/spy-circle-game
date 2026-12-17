@@ -323,12 +323,12 @@ export function PlayScreen() {
         }
       >
         <div className={styles.debugSection}>
-          <div className={styles.debugLabel}>Fairness memory</div>
+          <div className={styles.debugLabel}>Spy fairness memory</div>
           {debugStatus ? (
             <>
               <div className={styles.debugValue}>
                 {debugStatus.expired
-                  ? 'Expired — the next round starts fresh.'
+                  ? 'Expired — spy odds start fresh next round.'
                   : `Expires in ${formatRemaining(debugStatus.expiresAt - Date.now())}`}
               </div>
               <div className={styles.debugMeta}>
@@ -336,11 +336,11 @@ export function PlayScreen() {
                   hour: '2-digit',
                   minute: '2-digit',
                 })}
-                {' · '}resets after 3 hours without play
+                {' · '}spy odds reset after 3 hours without play
               </div>
             </>
           ) : (
-            <div className={styles.debugValue}>No fairness history stored yet.</div>
+            <div className={styles.debugValue}>No spy fairness history stored yet.</div>
           )}
         </div>
 
@@ -375,6 +375,9 @@ export function PlayScreen() {
               ? `${debugWordBag.remaining} of ${debugWordBag.total} words left in this cycle`
               : '—'}
           </div>
+          <p className={styles.debugMeta}>
+            Word history is kept across restarts and long breaks.
+          </p>
         </div>
       </Modal>
     </div>
